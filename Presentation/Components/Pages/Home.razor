@@ -1,0 +1,146 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@using Models
+@using Service
+@using Persistence
+@using DatabaseInitializer
+@inject IConfiguration Configuration
+
+<PageTitle>Home</PageTitle>
+
+<section class="mb-4">
+
+    <h3>@(idDisciplinaSelecionada == 0 ? "Criar " : "Atualizar ")Disciplina</h3>
+
+
+        <fieldset class="mb-2">
+            <label>Nome da Disciplina:</label>
+            <input type="text" class="form-control" @bind="nomeDisciplina" />
+        </fieldset>
+        <fieldset class="mb-2">
+            <label>Carga Horária da Disciplina:</label>
+            <input type="number" class="form-control" @bind="cargaHorariaDisciplina" />
+        </fieldset>
+        <button class="btn btn-primary me-2" @onclick="SalvarDisciplina">
+            @(idDisciplinaSelecionada == 0 ? "Criar Disciplina" : "Salvar Alterações")
+        </button>
+        @if (idDisciplinaSelecionada != 0)
+        {
+            <button class="btn btn-secondary" @onclick="LimparFormulario">Desister da atualização</button>
+        }
+    </section>
+
+    <section>
+        <h3>Disciplinas Cadastradas</h3>
+
+
+
+        @if (listaDisciplinas == null || !listaDisciplinas.Any())
+        {
+            <div class="alert alert-info">Nenhuma disciplina cadastrada ainda.</div>
+        }
+        else
+        {
+            <table class="table table-striped table-bordered mt-2">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Nome da Disciplina</th>
+                        <th>Carga Horária</th>
+                        <th class="text-center" style="width: 200px;">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var disciplina in listaDisciplinas)
+                    {
+                        <tr>
+                            <td>@disciplina.Id</td>
+                            <td>@disciplina.Nome</td>
+                            <td>@disciplina.CargaHoraria h</td>
+                            <td class="text-center">
+                                <button class="btn btn-warning btn-sm me-2" @onclick="() => PrepararEdicao(disciplina)">
+                                    <i class="bi bi-pencil"></i> Editar
+                                </button>
+
+                                <button class="btn btn-danger btn-sm" @onclick="() => ExecutarExclusao(disciplina.Id)">
+                                    <i class="bi bi-trash"></i> Excluir
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+
+
+@code {
+    private string nomeDisciplina = "";
+    private int cargaHorariaDisciplina = 0;
+    private int idDisciplinaSelecionada = 0; //0 = criando
+
+
+    private HashSet<Disciplina> listaDisciplinas = [];
+    DisciplinaService? disciplinaService;
+
+
+    protected override void OnInitialized()
+    {
+        string connectionString = Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=../Db/Database.db";
+
+        
+        DatabaseInitializer initializer = new DatabaseInitializer(connectionString);
+        initializer.CriarTabelas();
+
+
+        DisciplinaRepository disciplinaRepository = new DisciplinaRepository(connectionString);
+        disciplinaService = new DisciplinaService(disciplinaRepository);
+
+        AtualizarLista();
+    }
+
+    private void SalvarDisciplina()
+    {
+        if (string.IsNullOrWhiteSpace(nomeDisciplina)) return;
+
+        if (idDisciplinaSelecionada == 0)
+        {
+            var novaDisciplina = new Disciplina(nomeDisciplina, cargaHorariaDisciplina);
+            disciplinaService?.Inserir(novaDisciplina);
+        }
+        else
+        {
+            disciplinaService?.Atualizar(idDisciplinaSelecionada, nomeDisciplina, cargaHorariaDisciplina);
+        }
+
+        LimparFormulario();
+        AtualizarLista();
+    }
+
+    private void AtualizarLista()
+    {
+        if (disciplinaService != null)
+            listaDisciplinas = disciplinaService.BuscarTodos();
+    }
+
+    private void ExecutarExclusao(int id)
+    {
+        disciplinaService?.Deletar(id);
+        if (idDisciplinaSelecionada == id) LimparFormulario();
+        AtualizarLista();
+    }
+
+    private void PrepararEdicao(Disciplina disciplina)
+    {
+        idDisciplinaSelecionada = disciplina.Id;
+        nomeDisciplina = disciplina.Nome;
+        cargaHorariaDisciplina = disciplina.CargaHoraria;
+    }
+
+    private void LimparFormulario()
+    {
+        idDisciplinaSelecionada = 0;
+        nomeDisciplina = "";
+        cargaHorariaDisciplina = 0;
+    }
+}
